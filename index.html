@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Papirbot"><meta name="robots" content="noindex"><title>Papirbot</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--k:#fff;--t:#000;--s:#6b6b70;--l:#d8d8dc;--o:#1f7a36;--n:#c9211e;--b:#0066cc;--seg:#e3e3e8}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--k:#1c1c1e;--t:#fff;--s:#a0a0a6;--l:#38383a;--o:#30d158;--n:#ff6961;--b:#4da3ff;--seg:#2c2c2e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:17px/1.35 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:640px;margin:auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 32px)}
+h1{font-size:34px;line-height:1.15;margin:0}h2{font-size:20px;margin:28px 0 10px}p{margin:0}.s{color:var(--s);font-size:15px}
+.seg{display:flex;background:var(--seg);border-radius:10px;padding:2px;margin-top:12px}.seg button{flex:1;min-height:44px;border:0;border-radius:8px;background:none;color:var(--t);font:inherit;font-size:15px}.seg button[aria-pressed=true]{background:var(--k);font-weight:600}
+.kort{background:var(--k);border-radius:14px;padding:14px 16px;margin-bottom:10px}.r{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.r>:last-child{text-align:right;white-space:nowrap}
+.v{font-size:22px;font-weight:600}.pl{color:var(--o)}.mi{color:var(--n)}svg{display:block;width:100%;height:64px;margin:8px 0 4px}.rad{padding:10px 0;border-top:1px solid var(--l)}.rad:first-child{border:0}b{font-weight:600}#feil{color:var(--n);margin-top:8px}
+</style></head><body><main><h1>Papirbot</h1><p class="s" id="tid">Laster …</p><p id="feil" role="status"></p>
+<div class="seg" id="m"><button data-v="krypto">Krypto</button><button data-v="tech">Tech</button></div>
+<div class="seg" id="f"><button data-v="3">Med gebyrfilter</button><button data-v="0">Uten filter</button></div>
+<h2>Kontoer</h2><div id="konti"></div><h2>Åpne posisjoner</h2><div class="kort" id="pos"></div><h2>Siste handler</h2><div class="kort" id="hand"></div>
+<p class="s" id="fot"></p></main><script>
+const $=i=>document.getElementById(i),N={utbrudd:['Utbrudd','Kjøper når kursen bryter ny topp'],tilbakefall:['Tilbakefall','Kjøper kortvarige dypp'],trend:['Trend','Kjøper når kursen snur opp']};
+const kr=x=>Math.round(x).toLocaleString('nb-NO')+' kr',fo=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('nb-NO',{maximumFractionDigits:0})+' kr',pr=x=>(x>.005?'+':x<-.005?'−':'')+Math.abs(x).toLocaleString('nb-NO',{minimumFractionDigits:2,maximumFractionDigits:2})+' %',kl=x=>x>0?'pl':x<0?'mi':'',dt=t=>new Date(t).toLocaleString('nb-NO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),iso=t=>t.replace(' ','T');
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function rad(a,b,c,d,k){const r=el('div','rad'),x=el('div','r'),y=el('div','r s');x.append(el('b','',a),el('span',k,b));y.append(el('span','',c),el('span','',d));r.append(x,y);return r}
+let S,m='krypto',f='3';
+function graf(a,h){const n='http://www.w3.org/2000/svg',s=document.createElementNS(n,'svg');s.setAttribute('viewBox','0 0 300 64');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');const al=[...a,...h];if(a.length<2)return null;let lo=Math.min(...al.map(p=>p[1])),hi=Math.max(...al.map(p=>p[1])),t0=Math.min(a[0][0],h[0][0]),t1=Math.max(a.at(-1)[0],h.at(-1)[0]);if(hi-lo<500){hi+=250;lo-=250}for(const[p,c,w]of[[h,'var(--s)',1],[a,'var(--b)',2]]){const l=document.createElementNS(n,'polyline');l.setAttribute('points',p.map(q=>((q[0]-t0)/(t1-t0||1)*300).toFixed(1)+','+(61-(q[1]-lo)/(hi-lo)*58).toFixed(1)).join(' '));l.setAttribute('fill','none');l.style.stroke=c;l.setAttribute('stroke-width',w);l.setAttribute('vector-effect','non-scaling-stroke');s.append(l)}return s}
+function tegn(){for(const[i,v]of[['m',m],['f',f]])for(const b of $(i).children)b.setAttribute('aria-pressed',b.dataset.v===v);const M=S.marked[m];if(!M)return;
+const gml=Date.now()/1000-S.oppdatert;$('tid').textContent='Liksompenger · oppdatert '+dt(S.oppdatert*1000);$('feil').textContent=S.feil[m]?'Fikk ikke hentet nye kurser sist. Prøver igjen automatisk.':gml>10800?'Boten har ikke oppdatert på over tre timer.':'';
+const K=$('konti'),P=$('pos'),H=$('hand');K.replaceChildren();P.replaceChildren();H.replaceChildren();const start=Date.parse(iso(M.start))/1000;let alle=[];
+for(const st in N){const k=M.konti[st+'|'+f],d=k.data,e=k.verdi/1000-100,c=el('div','kort'),r=el('div','r'),v=el('div');v.append(el('b','',N[st][0]),el('p','s',N[st][1]));const h=el('div');h.append(el('div','v',kr(k.verdi)),el('div',kl(Math.round(e*100)),pr(e)));r.append(v,h);c.append(r);const g=graf([[start,1e5],...k.kurve],[[start,1e5],...M.hold]);if(g)c.append(g);c.append(el('p','s',d.handler.length+(d.handler.length===1?' handel':' handler')+' · '+kr(d.gebyr)+' i gebyrer'));K.append(c);
+for(const s in d.pos){const q=d.pos[s],u=q.n*M.kurs[s]-q.v;P.append(rad(S.navn[s],fo(u),N[st][0]+' · siden '+dt(iso(q.t)),kr(q.v),kl(u)))}
+for(const x of d.handler)alle.push([x,st])}
+const hp=M.hold_naa/1000-100,hc=el('div','kort r');hc.append(el('span','','Kjøp og hold (grå strek)'),el('b',kl(hp),pr(hp)));K.append(hc);
+if(!P.children.length)P.append(el('p','s','Ingen åpne posisjoner nå.'));alle.sort((a,b)=>a[0].ut<b[0].ut?1:-1);
+for(const[x,st]of alle.slice(0,30))H.append(rad(S.navn[x.symbol],fo(x.resultat),N[st][0]+' · '+x.grunn,dt(iso(x.ut)),kl(x.resultat)));if(!alle.length)H.append(el('p','s',f==='3'?'Ingen handler ennå. Med gebyrfilter kan det gå uker mellom hver.':'Ingen handler ennå.'));
+$('fot').textContent='Startet '+dt(iso(M.start))+' med 100 000 kr per konto. '+(m==='krypto'?'Gebyr 0,35 % per handel. Nye kunder hos Kraken betaler mer.':'Gebyr 0,1 %, minst 99 kr per handel. Handler bare når børsen i New York er åpen.')}
+for(const i of['m','f'])$(i).onclick=e=>{const v=e.target.dataset.v;if(!v)return;i==='m'?m=v:f=v;if(S)tegn()};
+async function last(){try{const r=await fetch('status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;S=await r.json();tegn()}catch(e){$('feil').textContent='Fikk ikke lastet tallene. Sjekk nettet og prøv igjen.'}}
+last();setInterval(last,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)last()});
+</script></body></html>
